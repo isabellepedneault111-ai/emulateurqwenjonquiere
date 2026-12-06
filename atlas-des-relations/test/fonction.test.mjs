@@ -1,0 +1,26 @@
+import { register } from "node:module";
+import assert from "node:assert/strict";
+register("./loader.mjs", import.meta.url);
+const { default: h } = await import("../netlify/functions/atlas.mjs");
+const { _data } = await import("./blobs-mock.mjs");
+const call = async (body) => { const r = await h(new Request("http://x/api/atlas", { method: "POST", body: JSON.stringify(body) })); return [r.status, await r.json()]; };
+const rep = (p, s) => ({ prenom: p, items: Object.fromEntries(Array.from({ length: 32 }, (_, i) => ["q" + (i + 1), { v: 3, i: 3, e: 0 }])), nature: { actuelle: "amitie", souhaitee: s, dispo: 3 }, securite: { s1: 0 }, contexteLibre: "SECRET" });
+
+let [st, c] = await call({ action: "creer", mode: "jeune" }); assert.equal(st, 200); assert.match(c.code, /^[A-Z2-9]{6}$/);
+let [, j] = await call({ action: "rejoindre", code: c.code }); assert.equal(j.role, "b"); assert.equal(j.mode, "jeune");
+[st] = await call({ action: "rejoindre", code: c.code }); assert.equal(st, 409, "troisième personne refusée");
+[st] = await call({ action: "etat", code: c.code, jeton: "faux" }); assert.equal(st, 403);
+await call({ action: "soumettre", code: c.code, jeton: c.jeton, reponses: rep("Alex", "explorer_amour"), consentement: true });
+[st] = await call({ action: "rapport", code: c.code, jeton: c.jeton }); assert.equal(st, 409, "B pas fini");
+await call({ action: "soumettre", code: c.code, jeton: j.jeton, reponses: rep("Rio", "preserver"), consentement: false });
+[st] = await call({ action: "rapport", code: c.code, jeton: j.jeton }); assert.equal(st, 403, "consentement B manquant");
+await call({ action: "consentement", code: c.code, jeton: j.jeton, valeur: true });
+let [, e] = await call({ action: "etat", code: c.code, jeton: c.jeton }); assert.ok(e.moi.consentement && e.autre.consentement && e.autre.prenom === "Rio");
+let [st2, rr] = await call({ action: "rapport", code: c.code, jeton: j.jeton }); assert.equal(st2, 200);
+assert.equal(rr.rapport.noms.a, "Alex"); assert.equal(rr.rapport.jeune, true);
+assert.ok(!JSON.stringify(rr).includes("items"), "pas de réponses brutes dans le rapport");
+assert.ok(![..._data.values()].some((x) => x.includes("SECRET") || x.includes("securite")), "rien de privé stocké");
+assert.ok(![..._data.values()].some((x) => x.includes(c.jeton)), "jetons hachés");
+await call({ action: "effacer", code: c.code, jeton: c.jeton }); assert.equal(_data.size, 0);
+[st] = await call({ action: "etat", code: c.code, jeton: c.jeton }); assert.equal(st, 404);
+console.log("✔ fonction de jumelage : tous les tests passent");

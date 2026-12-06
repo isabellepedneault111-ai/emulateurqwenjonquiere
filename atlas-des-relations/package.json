@@ -1,0 +1,14 @@
+{
+  "name": "atlas-des-relations",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "L'Atlas des relations — cartographier un lien à deux",
+  "scripts": {
+    "dev": "node test/serveur-local.mjs",
+    "test": "node test/analyse.test.mjs && node test/fonction.test.mjs"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0"
+  }
+}
