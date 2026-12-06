@@ -9,6 +9,6 @@
     "test": "node test/analyse.test.mjs && node test/fonction.test.mjs"
   },
   "dependencies": {
-    "@netlify/blobs": "^8.1.0"
+    "@netlify/blobs": "^11.1.12"
   }
 }
