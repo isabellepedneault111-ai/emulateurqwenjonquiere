@@ -568,7 +568,7 @@ function radarSVG(dims, proj = null) {
     return [cx + rr * Math.cos(ang), cy + rr * Math.sin(ang)];
   };
   const poly = (vals) => vals.map((v, i) => pt(i, v).map((x) => x.toFixed(1)).join(",")).join(" ");
-  let s = `<svg class="radar" viewBox="0 0 420 400" role="img" aria-label="Carte radar des dimensions relationnelles">`;
+  let s = `<svg class="radar" viewBox="-55 0 530 400" role="img" aria-label="Carte radar des dimensions relationnelles">`;
   for (const k of [25, 50, 75, 100]) s += `<polygon points="${poly(dims.map(() => k))}" fill="none" stroke="#d9ccb4" stroke-width="${k === 100 ? 1.5 : 1}" ${k < 100 ? 'stroke-dasharray="3 4"' : ""}/>`;
   dims.forEach((d, i) => {
     const [x, y] = pt(i, 100), [lx, ly] = pt(i, 122);
