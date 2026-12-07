@@ -35,7 +35,50 @@ async function lireSession(s, code) {
 }
 
 async function effacer(s, code) {
-  await Promise.all(["meta", "a", "b"].map((k) => s.delete(`${code}/${k}`)));
+  const { blobs } = await s.list({ prefix: `${code}/` });
+  await Promise.all(blobs.map((b) => s.delete(b.key)));
+}
+
+// ---------- Notre fil : rendez-vous d'écriture protégés ----------
+const TYPES = ["question", "boucle", "pouls", "mot"];
+const MAX_RDV = 400;
+const idValide = (id) => typeof id === "string" && /^[a-z0-9]{8,32}$/.test(id);
+const txt = (x, max) => (typeof x === "string" ? x.trim().slice(0, max) : "");
+const note = (x) => (typeof x === "number" && x >= 0 && x <= 10 ? Math.round(x) : null);
+
+function nettoyerContenu(type, c = {}) {
+  if (!c || typeof c !== "object") return null;
+  if (type === "question") return { reponses: (Array.isArray(c.reponses) ? c.reponses : []).slice(0, 3).map((x) => txt(x, 3000)) };
+  if (type === "boucle") return { percois: txt(c.percois, 1500), ressens: txt(c.ressens, 1500), fais: txt(c.fais, 1500), besoin: txt(c.besoin, 1500) };
+  if (type === "pouls") return { securite: note(c.securite), engagement: note(c.engagement), crainte: note(c.crainte), moimeme: note(c.moimeme), mot: txt(c.mot, 60) };
+  if (type === "mot") return { texte: txt(c.texte, 3000) };
+  return null;
+}
+
+async function lireFil(s, code) {
+  const { blobs } = await s.list({ prefix: `${code}/rdv/` });
+  const ids = [...new Set(blobs.map((b) => b.key.split("/")[2]))];
+  const rdvs = await Promise.all(ids.map(async (id) => {
+    const [meta, a, b] = await Promise.all(["meta", "a", "b"].map((k) => s.get(`${code}/rdv/${id}/${k}`, { type: "json" })));
+    return meta ? { id, meta, a, b } : null;
+  }));
+  return rdvs.filter(Boolean).sort((x, y) => y.meta.cree - x.meta.cree);
+}
+
+// Ce qu'une personne a le droit de voir d'un rendez-vous
+function vueRdv(r, qui) {
+  const autre = qui === "a" ? "b" : "a";
+  const revele = r.meta.type === "mot" || (!!r[qui]?.contenu && !!r[autre]?.contenu);
+  const cote = (x, visible) => {
+    if (!x) return null;
+    if (!visible) return { ecrit: !!x.contenu, at: x.at }; // scellé : on sait seulement que c'est écrit
+    return { contenu: x.contenu || null, at: x.at, reflet: x.reflet || null, refletAt: x.refletAt || null };
+  };
+  return {
+    id: r.id, type: r.meta.type, titre: r.meta.titre || "", questions: r.meta.questions || [],
+    parMoi: r.meta.par === qui, cree: r.meta.cree, revele,
+    moi: cote(r[qui], true), autre: cote(r[autre], revele),
+  };
 }
 
 function role(session, jeton) {
@@ -115,6 +158,77 @@ export default async (req) => {
       if (!A.consentement || !B.consentement) return erreur("La mise en commun exige le consentement des deux personnes.", 403);
       // Le rapport est calculé ici : le navigateur de l'autre ne reçoit jamais les réponses brutes.
       return json({ rapport: analyser(A.reponses, B.reponses), role: qui });
+    }
+
+    // ----- Notre fil
+    if (action === "fil") {
+      const prenom = txt(corps.prenom, 40);
+      if (prenom && !session[qui]?.reponses?.prenom && session[qui]?.prenomFil !== prenom) {
+        session[qui] = { ...session[qui], prenomFil: prenom };
+        await s.setJSON(`${code}/${qui}`, session[qui]);
+      }
+      const nomDe = (x) => x?.reponses?.prenom || x?.prenomFil || null;
+      const [rdvs, rythme] = await Promise.all([lireFil(s, code), s.get(`${code}/rythme`, { type: "json" })]);
+      return json({
+        role: qui,
+        noms: { moi: nomDe(session[qui]), autre: nomDe(session[autre]) },
+        autrePresent: !!session[autre],
+        rythme: rythme || null,
+        rdvs: rdvs.map((r) => vueRdv(r, qui)),
+      });
+    }
+
+    if (action === "fil_creer") {
+      const type = corps.type;
+      if (!TYPES.includes(type)) return erreur("Type de rendez-vous inconnu.");
+      const { blobs } = await s.list({ prefix: `${code}/rdv/` });
+      if (blobs.length / 2 > MAX_RDV) return erreur("Votre fil est plein. Effacez d'anciens rendez-vous.", 409);
+      const questions = type === "question" ? (Array.isArray(corps.questions) ? corps.questions : []).map((q) => txt(q, 300)).filter(Boolean).slice(0, 3) : [];
+      if (type === "question" && !questions.length) return erreur("Choisis au moins une question.");
+      const id = Date.now().toString(36) + randomBytes(4).toString("hex");
+      await s.setJSON(`${code}/rdv/${id}/meta`, { type, questions, titre: txt(corps.titre, 80), par: qui, cree: Date.now() });
+      if (type === "mot") {
+        const contenu = nettoyerContenu("mot", corps.contenu);
+        if (!contenu?.texte) { await s.delete(`${code}/rdv/${id}/meta`); return erreur("Le mot est vide."); }
+        await s.setJSON(`${code}/rdv/${id}/${qui}`, { contenu, at: Date.now() });
+      }
+      return json({ id });
+    }
+
+    if (["fil_repondre", "fil_reflet", "fil_supprimer"].includes(action)) {
+      if (!idValide(corps.id)) return erreur("Rendez-vous invalide.");
+      const base = `${code}/rdv/${corps.id}`;
+      const [meta, moi, lui] = await Promise.all([s.get(`${base}/meta`, { type: "json" }), s.get(`${base}/${qui}`, { type: "json" }), s.get(`${base}/${autre}`, { type: "json" })]);
+      if (!meta) return erreur("Ce rendez-vous n'existe plus.", 404);
+
+      if (action === "fil_repondre") {
+        if (meta.type === "mot") return erreur("On répond à un petit mot avec un reflet.");
+        if (moi?.contenu && lui?.contenu) return erreur("Les réponses sont révélées : elles ne peuvent plus être modifiées. Tu peux ajouter un reflet.", 409);
+        const contenu = nettoyerContenu(meta.type, corps.contenu);
+        if (!contenu) return erreur("Réponse invalide.");
+        await s.setJSON(`${base}/${qui}`, { ...(moi || {}), contenu, at: Date.now() });
+        return json({ ok: true });
+      }
+      if (action === "fil_reflet") {
+        if (meta.type !== "mot" && !(moi?.contenu && lui?.contenu)) return erreur("Le reflet s'écrit après la révélation des deux réponses.", 409);
+        if (meta.type === "mot" && meta.par === qui) return erreur("On ne répond pas à son propre mot.");
+        const reflet = txt(corps.reflet, 2000);
+        await s.setJSON(`${base}/${qui}`, { ...(moi || {}), reflet, refletAt: Date.now() });
+        return json({ ok: true });
+      }
+      if (action === "fil_supprimer") {
+        if (meta.par !== qui) return erreur("Seule la personne qui a proposé ce rendez-vous peut le retirer.", 403);
+        if (meta.type !== "mot" && lui?.contenu) return erreur("L'autre personne a déjà écrit : ce rendez-vous ne peut plus être retiré seul·e.", 409);
+        await Promise.all(["meta", "a", "b"].map((k) => s.delete(`${base}/${k}`)));
+        return json({ ok: true });
+      }
+    }
+
+    if (action === "fil_rythme") {
+      const prochain = typeof corps.prochain === "string" && /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(corps.prochain) ? corps.prochain : null;
+      const frequence = ["semaine", "deux_semaines", "mois", "libre"].includes(corps.frequence) ? corps.frequence : "libre";
+      await s.setJSON(`${code}/rythme`, { prochain, frequence, par: qui, le: Date.now() });
+      return json({ ok: true });
     }
 
     if (action === "effacer") {

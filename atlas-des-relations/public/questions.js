@@ -207,3 +207,55 @@ export const RESSOURCES = [
   { nom: "Info-Social 811, option 2", tel: "811", web: "https://www.quebec.ca/sante/trouver-une-ressource/info-social-811" },
   { nom: "Urgence", tel: "911", web: "" },
 ];
+
+// ---------- Notre fil : rendez-vous d'écriture protégés ----------
+export const FIL_QUESTIONS = [
+  { cat: "Sécurité et attachement", items: [
+    "Qu'est-ce qui, parfois, te fait croire que je pourrais partir ?",
+    "Qu'est-ce qui t'aiderait à te sentir en sécurité avec moi cette semaine ?",
+    "Raconte un moment où tu as senti que je restais, vraiment.",
+    "Quelle peur gardes-tu pour toi, pour ne pas m'inquiéter ?",
+    "Quand tu te protèges de moi, à quoi ça ressemble de l'intérieur ?",
+  ] },
+  { cat: "Engagement", items: [
+    "Qu'est-ce que je fais qui te montre que je tiens à toi ?",
+    "Qu'est-ce qui te retient de t'investir davantage en ce moment ?",
+    "Qu'est-ce que « s'engager » veut dire pour toi, concrètement ?",
+    "Qu'aimerais-tu que je sache, sans avoir à le demander ?",
+  ] },
+  { cat: "Mise à jour", items: [
+    "Qu'est-ce qui a changé en moi depuis notre dernier rendez-vous ?",
+    "Une chose que j'ai peut-être mal interprétée récemment.",
+    "Ce que j'ai compris de toi cette semaine.",
+    "Si notre lien était une météo cette semaine, ce serait…",
+  ] },
+  { cat: "Réparation", items: [
+    "Un moment où je me suis senti·e blessé·e, et ce dont j'aurais eu besoin.",
+    "Ce que j'aurais voulu dire et que je n'ai pas dit.",
+    "Ce que je regrette, et ce que j'aimerais réparer.",
+  ] },
+  { cat: "Ce qui nous tient", items: [
+    "Trois petites choses que tu as faites récemment et qui ont compté pour moi.",
+    "Un souvenir de nous que je garde précieusement.",
+    "Ce que j'admire chez toi et que je ne te dis pas assez.",
+  ] },
+  { cat: "Vers l'avant", items: [
+    "Si on se donnait trois mois, qu'est-ce que tu voudrais qu'on ait essayé ?",
+    "Quel petit geste rendrait la semaine prochaine plus douce ?",
+    "De quoi aurais-tu besoin pour oser me dire ce que tu veux vraiment ?",
+  ] },
+];
+
+export const BOUCLE = [
+  { id: "percois", label: "Quand je perçois que tu…", ex: "…prends du recul, tardes à répondre, parles d'avenir sans moi" },
+  { id: "ressens", label: "…je ressens, je crains que…", ex: "…tu vas finir par partir ; je me sens de trop, pas choisi·e" },
+  { id: "fais", label: "…alors je…", ex: "…me protège, retiens ce que je ressens, deviens plus distant·e ou j'insiste" },
+  { id: "besoin", label: "Ce dont j'aurais besoin, au fond :", ex: "…savoir que je compte, que tu restes, même quand c'est difficile" },
+];
+
+export const POULS = [
+  { id: "securite", label: "Je me sens en sécurité dans notre lien" },
+  { id: "engagement", label: "Je sens que l'autre est engagé·e envers moi" },
+  { id: "crainte", label: "Je crains de perdre ce lien" },
+  { id: "moimeme", label: "Je peux être pleinement moi-même avec l'autre" },
+];

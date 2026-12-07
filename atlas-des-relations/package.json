@@ -6,7 +6,7 @@
   "description": "L'Atlas des relations — cartographier un lien à deux",
   "scripts": {
     "dev": "node test/serveur-local.mjs",
-    "test": "node test/analyse.test.mjs && node test/fonction.test.mjs"
+    "test": "node test/analyse.test.mjs && node test/fonction.test.mjs && node test/fil.test.mjs"
   },
   "dependencies": {
     "@netlify/blobs": "^11.1.12"
